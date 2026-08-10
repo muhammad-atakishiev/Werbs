@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Обновления — Werbs</title>
+<link rel="stylesheet" href="style.css">
+<link rel="icon" type="image/png" href="./image/welcome.png">
+<style>
+.about-page { max-width: 700px; margin: 0 auto; padding: 40px 20px; text-align: left; animation: fadeInUp .4s var(--ease); }
+.doc-back { display: inline-flex; align-items: center; gap: 8px; color: var(--paper-dim); font-size: 14px; text-decoration: none; margin-bottom: 36px; }
+.doc-back:hover { color: var(--paper); }
+
+.about-hero {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    margin-bottom: 48px;
+}
+.about-hero img {
+    width: 110px;
+    height: 110px;
+    border-radius: 24px;
+    margin-bottom: 18px;
+    filter: grayscale(1);
+}
+.about-hero h1 {
+    font-size: 32px;
+    font-weight: 800;
+    color: var(--paper);
+    margin: 0 0 8px;
+}
+.about-hero p {
+    font-size: 16px;
+    color: var(--paper-dim);
+    margin: 0;
+    max-width: 420px;
+}
+
+.update-entry {
+    background: var(--bg-3);
+    border-radius: 16px;
+    padding: 24px;
+    margin-bottom: 16px;
+    border: 1px solid var(--line);
+    transition: border-color .15s var(--ease);
+}
+.update-entry:hover { border-color: var(--line-2); }
+.update-entry-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 12px;
+    flex-wrap: wrap;
+}
+.update-entry-head h2 {
+    font-size: 16px;
+    font-weight: 700;
+    color: var(--paper);
+    margin: 0;
+}
+.update-entry-head .update-date {
+    font-size: 12px;
+    color: var(--paper-faint);
+}
+.update-badge-current {
+    display: inline-block;
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--ink);
+    background: var(--paper);
+    border-radius: 6px;
+    padding: 2px 8px;
+    margin-left: 8px;
+    vertical-align: middle;
+}
+.update-entry ul {
+    margin: 0;
+    padding-left: 20px;
+    color: var(--paper-dim);
+    font-size: 14px;
+    line-height: 1.8;
+}
+
+.doc-divider { border: none; border-top: 1px solid var(--line); margin: 32px 0; }
+.about-footer { font-size: 12px; color: var(--paper-faint); text-align: center; }
+</style>
+</head>
+<body style="display:block; text-align:left;">
+<div class="about-page">
+
+    <a href="index.html" class="doc-back">← Вернуться на главную</a>
+
+    <!-- HERO -->
+    <div class="about-hero">
+        <img src="./image/welcome.png" alt="Werbs Logo">
+        <h1>Обновления</h1>
+        <p>Что изменилось в Werbs — все версии и доработки.</p>
+    </div>
+
+    <!-- ТЕКУЩАЯ ВЕРСИЯ -->
+    <div class="update-entry">
+        <div class="update-entry-head">
+            <h2>Версия 2.11 Beta <span class="update-badge-current">Текущая</span></h2>
+            <span class="update-date">5.08.2026</span>
+        </div>
+        <ul>
+            <li>Синхронизация аватарки и рамок между всеми устройствами</li>
+            <li>Разделители дат в чате («Сегодня», «Вчера», день недели)</li>
+            <li>Огонёк 🔥 за переписку 3+ дня подряд с другом</li>
+            <li>Больше товаров в магазине: новые рамки, фоны профиля и значки</li>
+            <li>Исправлен статус «в сети» — больше не зависает после закрытия вкладки</li>
+            <li>Приложение теперь можно установить на телефон и компьютер (PWA)</li>
+            <li>Компактный интерфейс на телефонах</li>
+        </ul>
+    </div>
+
+    <!-- ПРЕДЫДУЩИЕ ВЕРСИИ -->
+    <div class="update-entry">
+        <div class="update-entry-head">
+            <h2>Версия 2.0</h2>
+            <span class="update-date">Июль 2026</span>
+        </div>
+        <ul>
+            <li>Полностью переработан дизайн интерфейса</li>
+            <li>Добавлены рамки и фоны профиля</li>
+            <li>Система дружбы по ID</li>
+        </ul>
+    </div>
+
+    <div class="update-entry">
+        <div class="update-entry-head">
+            <h2>Версия 1.0</h2>
+            <span class="update-date">Июнь 2026</span>
+        </div>
+        <ul>
+            <li>Первый релиз Werbs — регистрация, вход и обмен сообщениями</li>
+        </ul>
+    </div>
+
+    <hr class="doc-divider">
+    <p class="about-footer">Werbs © 2026</p>
+</div>
+
+<div id="pageLoader" class="page-loader hidden"><div class="loader-spinner"></div></div>
+<script src="work.js" type="module"></script>
+</body>
+</html>
