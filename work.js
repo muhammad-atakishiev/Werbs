@@ -599,9 +599,9 @@ async function renderLeft() {
 
     const items = await Promise.all(filtered.map(async f => {
         let sub = currentTab==="friends" ? t("idLabel")+f.id : "";
+        const key = chatKey(ME.id, f.id);
         if (currentTab==="chats") {
             try {
-                const key = chatKey(ME.id, f.id);
                 const msgsSnap = await new Promise(resolve => {
                     const q = fbQuery(fbCollection(db,"chats",key,"messages"), fbOrderBy("ts","desc"));
                     fbOnSnapshot(q, snap => resolve(snap), {once:true});
@@ -616,6 +616,12 @@ async function renderLeft() {
                 }
             } catch(e) {}
         }
+        let streakHtml = "";
+        try {
+            const chatMetaSnap = await fbGetDoc(fbDoc(db,"chats",key));
+            const streak = chatMetaSnap.exists() ? (chatMetaSnap.data().streakCount||0) : 0;
+            if (streak >= 3) streakHtml = ` <span class="streak-badge" title="${streak} ${t('streakDaysTooltip')}">🔥${streak}</span>`;
+        } catch(e) {}
         const avHtml = buildAvatarWrap(f, 44, { imgClass:"friend-avatar", placeholderClass:"friend-avatar-placeholder" });
         const isActive = activeChatId===f.id?" active":"";
         const fHasTopper = (f.badges||[]).includes("topper");
@@ -623,7 +629,7 @@ async function renderLeft() {
         return `<div class="friend-item${isActive}" onclick="openChat('${f.id}')">
             ${avHtml}
             <div class="friend-info">
-                <div class="friend-nick">@${escHtml(f.nick)}${badgeHtml}</div>
+                <div class="friend-nick">@${escHtml(f.nick)}${badgeHtml}${streakHtml}</div>
                 <div class="friend-sub">${escHtml(sub)}</div>
             </div>
         </div>`;
@@ -701,7 +707,7 @@ function buildBadgesHtml(badges, size) {
     let html = "";
     const cls = size==="small" ? "badge-topper-small" : "badge-topper";
     if (badges.includes("creator")) html += ` <span class="${cls}" title="${t('creatorTooltip')}">🔨</span>`;
-    if (badges.includes("admin"))   html += ` <span class="${cls}" title="${t('adminTooltip')}">👑</span>`;
+    if (badges.includes("admin"))   html += ` <span class="${cls}" title="${t('adminTooltip')}">🤴</span>`;
     if (badges.includes("gear"))    html += ` <span class="${cls}" title="Настройщик Werbs">⚙️</span>`;
     if (badges.includes("topper"))  html += ` <span class="${cls}" title="${t('topperTooltip')}">🏆</span>`;
     return html;
@@ -787,9 +793,11 @@ function watchTyping(friendId) {
         const isTyping = data && data.ts && (Date.now() - data.ts) < 4000;
         if (isTyping) {
             sub.textContent = getLang()==="en" ? "typing..." : "печатает...";
-            sub.style.color = "#6e8dfb";
+            sub.style.color = "var(--paper)";
+            sub.style.fontStyle = "italic";
         } else {
             sub.style.color = "";
+            sub.style.fontStyle = "";
             const dot = $("friendOnlineDot");
             sub.textContent = (dot && !dot.classList.contains("hidden"))
                 ? (getLang()==="en" ? "Online" : "В сети")
@@ -977,6 +985,31 @@ function renderAttachPreview() {
 
 window.removeAttach = i => { pendingFiles.splice(i,1); renderAttachPreview(); };
 
+// ─── СТРИК (огонёк как в TikTok/Snapchat) — считаем дни подряд, когда ОБА написали хотя бы раз ───
+async function updateStreak(key, myId, friendId) {
+    try {
+        const ref  = fbDoc(db,"chats",key);
+        const snap = await fbGetDoc(ref);
+        const data = snap.exists() ? snap.data() : {};
+        const today = dayKey(Date.now());
+
+        let { streakCount = 0, streakDay = null, todayDay = null, todayHas = {} } = data;
+
+        if (todayDay !== today) { todayHas = {}; todayDay = today; } // новый день — обнуляем "кто уже писал сегодня"
+        todayHas[myId] = true;
+
+        if (todayHas[myId] && todayHas[friendId] && streakDay !== today) {
+            // оба написали сегодня, и этот день ещё не засчитан
+            const oneDayMs = 24*60*60*1000;
+            const wasYesterday = streakDay && (new Date(today.replace(/-/g,"/")) - new Date(streakDay.replace(/-/g,"/"))) <= oneDayMs + 1;
+            streakCount = (streakDay && wasYesterday) ? streakCount + 1 : 1;
+            streakDay = today;
+        }
+
+        await fbSetDoc(ref, { streakCount, streakDay, todayDay, todayHas }, { merge: true });
+    } catch(e) {}
+}
+
 window.sendMsg = async function() {
     if (!activeChatId) return;
     const input = $("msgInput");
@@ -1001,6 +1034,7 @@ window.sendMsg = async function() {
         if (input) input.value="";
         await fbAddDoc(col, { from:ME.id, type:"text", text, ts:fbServerTimestamp(), ...(replyData?{replyTo:replyData}:{}) });
     }
+    if (filesToSend.length || text) updateStreak(key, ME.id, activeChatId); // не блокируем отправку, считаем стрик в фоне
 };
 
 // ─────────────────────────────────────────────
@@ -1395,6 +1429,10 @@ const SHOP_ITEMS = [
     { id: "frame_purple",   nameKey: "itemPurpleFrameName",  priceHours: 36,   type: "frame",  preview: "conic-gradient(from 0deg, #7b2ff7, #c24dff, #476df0, #c24dff, #7b2ff7)" },
     { id: "frame_galaxy",   nameKey: "itemGalaxyFrameName",  priceHours: 200,  type: "frame",  preview: "conic-gradient(from 0deg, #0f0c29, #302b63, #ff6ec4, #7b5ef8, #0f0c29)" },
     { id: "frame_diamond",  nameKey: "itemDiamondFrameName", priceHours: 500,  type: "frame",  preview: "conic-gradient(from 0deg, #b9f2ff, #ffffff, #89d4e8, #d4f7ff, #ffffff, #b9f2ff)" },
+    { id: "frame_emerald",  nameKey: "itemEmeraldFrameName", priceHours: 60,   type: "frame",  preview: "conic-gradient(from 0deg, #0ba360, #3cba92, #0ba360, #2ee59d, #0ba360)" },
+    { id: "frame_lava",     nameKey: "itemLavaFrameName",    priceHours: 90,   type: "frame",  preview: "conic-gradient(from 0deg, #1a1a1a, #ff3d00, #1a1a1a, #ff8a00, #1a1a1a)" },
+    { id: "frame_rainbow",  nameKey: "itemRainbowFrameName", priceHours: 150,  type: "frame",  preview: "conic-gradient(from 0deg, red, orange, yellow, green, blue, indigo, violet, red)" },
+    { id: "frame_shadow",   nameKey: "itemShadowFrameName",  priceHours: 15,   type: "frame",  preview: "conic-gradient(from 0deg, #0d0d0d, #3a3a3a, #0d0d0d, #1c1c1c, #0d0d0d)" },
     // ── ФОНЫ ПРОФИЛЯ ──
     { id: "banner_stars",   nameKey: "itemBannerName",       priceHours: 12,   type: "banner", preview: "linear-gradient(135deg, #1a1d2e 0%, #2d1b69 40%, #476df0 100%)" },
     { id: "banner_galaxy",  nameKey: "itemGalaxyName",       priceHours: 120,  type: "banner", preview: "linear-gradient(135deg, #2d0a4e 0%, #7b2ff7 45%, #ff6ec4 100%)" },
@@ -1403,9 +1441,17 @@ const SHOP_ITEMS = [
     { id: "banner_forest",  nameKey: "itemForestName",       priceHours: 50,   type: "banner", preview: "linear-gradient(135deg, #134e5e 0%, #71b280 100%)" },
     { id: "banner_night",   nameKey: "itemNightName",        priceHours: 75,   type: "banner", preview: "linear-gradient(135deg, #0f0c29 0%, #302b63 50%, #24243e 100%)" },
     { id: "banner_aurora",  nameKey: "itemAuroraName",       priceHours: 300,  type: "banner", preview: "linear-gradient(135deg, #00c3ff 0%, #77ff77 40%, #ff77e9 100%)" },
-    // ── ЗНАЧКИ (бейджи) — за 2000 часов ──
+    { id: "banner_cherry",  nameKey: "itemCherryName",       priceHours: 25,   type: "banner", preview: "linear-gradient(135deg, #eb3349 0%, #f45c43 100%)" },
+    { id: "banner_mint",    nameKey: "itemMintName",         priceHours: 18,   type: "banner", preview: "linear-gradient(135deg, #00b09b 0%, #96c93d 100%)" },
+    { id: "banner_royal",   nameKey: "itemRoyalName",        priceHours: 160,  type: "banner", preview: "linear-gradient(135deg, #141e30 0%, #243b55 60%, #576ccb 100%)" },
+    { id: "banner_candy",   nameKey: "itemCandyName",        priceHours: 45,   type: "banner", preview: "linear-gradient(135deg, #ff9a9e 0%, #fecfef 60%, #fecfef 100%)" },
+    // ── ЗНАЧКИ (бейджи) ──
     { id: "badge_legend",   nameKey: "itemLegendName",       priceHours: 2000, type: "badge",  preview: "linear-gradient(135deg, #f7971e, #ffd200)", emoji: "🌟" },
     { id: "badge_veteran",  nameKey: "itemVeteranName",      priceHours: 2000, type: "badge",  preview: "linear-gradient(135deg, #bdc3c7, #2c3e50)", emoji: "🛡️" },
+    { id: "badge_king",     nameKey: "itemKingName",         priceHours: 800,  type: "badge",  preview: "linear-gradient(135deg, #ffd700, #b8860b)", emoji: "👑" },
+    { id: "badge_ninja",    nameKey: "itemNinjaName",        priceHours: 300,  type: "badge",  preview: "linear-gradient(135deg, #232526, #414345)", emoji: "🥷" },
+    { id: "badge_rocket",   nameKey: "itemRocketName",       priceHours: 150,  type: "badge",  preview: "linear-gradient(135deg, #ff512f, #dd2476)", emoji: "🚀" },
+    { id: "badge_heart",    nameKey: "itemHeartName",        priceHours: 60,   type: "badge",  preview: "linear-gradient(135deg, #ff5f6d, #ffc371)", emoji: "❤️" },
 ];
 
 function getOwnedItems() {
@@ -1486,7 +1532,7 @@ function renderEquippedBadgesInProfile() {
 
     let badgesHtml = "";
     if (hasCreator) badgesHtml += ` <span class="badge-topper" title="${t('creatorTooltip')}">🔨</span>`;
-    if (hasAdmin)   badgesHtml += ` <span class="badge-topper" title="${t('adminTooltip')}">👑</span>`;
+    if (hasAdmin)   badgesHtml += ` <span class="badge-topper" title="${t('adminTooltip')}">🤴</span>`;
     const hasGear = badges.includes("gear");
     if (hasGear)    badgesHtml += ` <span class="badge-topper" title="Настройщик Werbs">⚙️</span>`;
     if (hasTopper)  badgesHtml += ` <span class="badge-topper" title="${t('topperTooltip')}">🏆</span>`;
